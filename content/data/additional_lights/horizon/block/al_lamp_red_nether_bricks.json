@@ -9,7 +9,9 @@
     "sounds": "minecraft:red_nether_bricks"
   },
   "shapes": {
-    "property": "facing",
+    "properties": [
+      "facing"
+    ],
     "values": {
       "down": [
         [
@@ -72,6 +74,9 @@
         ]
       ]
     }
+  },
+  "collision_shapes": {
+    "default": []
   },
   "state_properties": {
     "waterlogged": {

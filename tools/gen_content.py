@@ -23,14 +23,17 @@ import json
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "content"
 MOD = "additional_lights"
+VERSION = "3.1.5"
 
 LAMP_LIGHT = 15
-TORCH_LIGHT = 14  # content `properties.light` is scalar; default state is normal
+# Upstream `FireTypes` luminance per torch state, declared through `state_light`.
+TORCH_LIGHTS = {"normal": 14, "soul": 10, "light": 15}
 FIRE_TYPES = ["normal", "soul", "light"]
 LAMP_FACINGS = ["down", "up", "north", "south", "west", "east"]
 WALL_FACINGS = ["north", "south", "west", "east"]
@@ -84,6 +87,30 @@ def read_scope(upstream: Path) -> tuple[list[str], list[str], list[str]]:
     return lamps, floor, wall
 
 
+def check_model(lamps: list[str], floor: list[str], wall: list[str]) -> None:
+    """The family rules the retired `.hnmod` runtime unit-tested, kept here.
+
+    A content-only package carries no Rust, so the model that used to live in
+    `mixins/additional_lights/runtime.rs` moves beside the data it describes:
+    the counts, the floor/wall material pairing, the state-space sizes,
+    upstream's per-firetype luminance and the unique 80 ids. The in-game sweep
+    in `tools/e2e.sh` proves the same numbers on a real game.
+    """
+    assert len(lamps) == 24, len(lamps)
+    assert len(floor) == 28, len(floor)
+    assert len(wall) == 28, len(wall)
+    lamp_states = len(LAMP_FACINGS) * 2
+    torch_states = len(FIRE_TYPES) ** 2
+    wall_states = len(WALL_FACINGS) * torch_states
+    assert (lamp_states, torch_states, wall_states) == (12, 9, 36), (lamp_states, torch_states, wall_states)
+    total = len(lamps) * lamp_states + len(floor) * torch_states + len(wall) * wall_states
+    assert total == 1548, total
+    assert LAMP_LIGHT == 15
+    assert [TORCH_LIGHTS[t] for t in FIRE_TYPES] == [14, 10, 15], TORCH_LIGHTS
+    ids = {f"{MOD}:{reg}" for reg in lamps + floor + wall}
+    assert len(ids) == 80, len(ids)
+
+
 def base(reg: str, prefix: str) -> str:
     return reg[len(prefix):]
 
@@ -112,26 +139,35 @@ def block_declaration(reg: str, kind: str) -> dict:
                 "sounds": f"minecraft:{material}",
             },
             "shapes": {
-                "property": "facing",
+                "properties": ["facing"],
                 "values": {
                     facing: [[round(v / 16.0, 6) for v in LAMP_BOXES[facing]]]
                     for facing in LAMP_FACINGS
                 },
             },
+            # Upstream ALLamp is noCollision(): a declared outline also becomes
+            # the collision box, so the empty collision table keeps the outline
+            # and removes movement collision.
+            "collision_shapes": {"default": []},
             "state_properties": {"waterlogged": {"type": "boolean"}},
             "default_state": {"facing": "down", "waterlogged": "false"},
             "item": True,
         }
     material = base(reg, "al_torch_" if kind == "torch" else "al_wall_torch_")
-    return {
+    declaration = {
         "template": "minecraft:torch" if kind == "torch" else "minecraft:wall_torch",
         "properties": {
             "hardness": 0.0,
             "explosion_resistance": 0.0,
-            "light": TORCH_LIGHT,
+            "light": TORCH_LIGHTS["normal"],
             "requires_tool": False,
             "map_color": 0,
             "sounds": f"minecraft:{material}",
+        },
+        # Upstream FireTypes: normal 14, soul 10, light 15, per state.
+        "state_light": {
+            "properties": ["firetype"],
+            "values": {firetype: TORCH_LIGHTS[firetype] for firetype in FIRE_TYPES},
         },
         "state_properties": {
             "firetype": {"type": "enum", "values": FIRE_TYPES},
@@ -140,6 +176,11 @@ def block_declaration(reg: str, kind: str) -> dict:
         "default_state": {"firetype": "normal", "previous_firetype": "normal"},
         "item": kind == "torch",
     }
+    if kind == "torch":
+        # Upstream's StandingAndWallBlockItem: the floor torch item also places
+        # the wall form on a wall face. The wall block has no item of its own.
+        declaration["wall_block"] = f"{MOD}:al_wall_torch_{material}"
+    return declaration
 
 
 def loot_table(item: str) -> dict:
@@ -190,10 +231,19 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--upstream", type=Path, default=ROOT.parent / "_shared/upstream/additional_lights")
     parser.add_argument("--gen", type=Path, default=ROOT / "content/target/datagen")
+    parser.add_argument("--check", action="store_true",
+                        help="regenerate into a scratch dir and diff against content/ (exit 1 on drift)")
     args = parser.parse_args()
+    global OUT
+    shipped = OUT
+    scratch = None
+    if args.check:
+        scratch = tempfile.TemporaryDirectory(prefix="additional-lights-gen-")
+        OUT = Path(scratch.name) / "content"
     upstream = args.upstream.resolve()
     common = upstream / "common/src/main/resources"
     lamps, floor, wall = read_scope(upstream)
+    check_model(lamps, floor, wall)
     resources = generate_datagen(upstream, args.gen)
 
     for tree in ("assets", "data"):
@@ -292,32 +342,60 @@ def main() -> None:
 
     # Manifest.
     (OUT / "horizon-mod.toml").write_text(
-        f"""# Port-owned content mod for Additional Lights 3.1.4 (mgen256/AdditionalLights,
-# branch 26.3, MIT): the 24 lamps, 28 floor torches and 28 wall torches. The
+        f"""# Additional Lights 3.1.4 (mgen256/AdditionalLights, branch 26.3, MIT) for Horizon:
+# the 24 lamps, 28 floor torches and 28 wall torches as one content mod. The
 # textures, models, recipes, advancements and lang are the upstream mod's own
 # MIT assets; see ../LICENSE and ../notes.md.
 id = "{MOD}"
 name = "Additional Lights"
-version = "3.1.4"
+version = "{VERSION}"
 description = "Lamps and torches made from vanilla materials"
 authors = ["mgen256"]
+license = "MIT"
+homepage = "https://github.com/mgen256/AdditionalLights"
+issues = "https://github.com/mgen256/AdditionalLights/issues"
 api = "0.2"
 side = "both"
 capabilities = ["registries"]
+
+[ported_from]
+id = "additional_lights"
+version = "3.1.4"
+license = "MIT"
+url = "https://github.com/mgen256/AdditionalLights"
 """,
         encoding="utf-8",
     )
 
-    files = sum(1 for p in OUT.rglob("*") if p.is_file())
-    print(json.dumps({
+    summary = {
         "blocks": len(all_blocks),
         "lamps": len(lamps),
         "floor_torches": len(floor),
         "wall_torches": len(wall),
         "items": len(items),
-        "files": files,
+        "files": sum(1 for p in OUT.rglob("*") if p.is_file()),
+        "version": VERSION,
         "out": str(OUT),
-    }, indent=2))
+    }
+    if args.check:
+        drift = []
+        for path in sorted(shipped.rglob("*")):
+            rel = path.relative_to(shipped)
+            if not path.is_file() or "target" in rel.parts or path.suffix == ".hmod":
+                continue
+            other = OUT / rel
+            if not other.is_file() or other.read_bytes() != path.read_bytes():
+                drift.append(str(rel))
+        for path in sorted(OUT.rglob("*")):
+            rel = path.relative_to(OUT)
+            if path.is_file() and not (shipped / rel).is_file():
+                drift.append(str(rel))
+        if drift:
+            print("content/ differs from the generator:", *drift[:10], sep="\n  ")
+            raise SystemExit(1)
+        summary["check"] = "clean"
+        summary["out"] = str(shipped)
+    print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":

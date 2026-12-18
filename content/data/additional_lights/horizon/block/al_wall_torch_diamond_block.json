@@ -8,6 +8,16 @@
     "map_color": 0,
     "sounds": "minecraft:diamond_block"
   },
+  "state_light": {
+    "properties": [
+      "firetype"
+    ],
+    "values": {
+      "normal": 14,
+      "soul": 10,
+      "light": 15
+    }
+  },
   "state_properties": {
     "firetype": {
       "type": "enum",

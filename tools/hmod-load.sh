@@ -8,12 +8,12 @@
 set -euo pipefail
 export LC_ALL=C
 
-CLONE=${CAMPAIGN_ROOT:?set CAMPAIGN_ROOT to a checkout of the ATM10-Horizon campaign tree}
-PIN_BIN=$CLONE/ports/_shared/bin/horizon-1d63e0a5
+CLONE=/home/adlf/Desktop/all_the_mods_10_rust_rewrite
+PIN_BIN=$CLONE/ports/_shared/bin/horizon-7ec3f5b
 CTL=${CTL:-$PIN_BIN/horizon-ctl}
 GAME=${GAME:-$PIN_BIN/horizon-client}
 HMOD=${HMOD:-$CLONE/ports/additional_lights/content/additional_lights.hmod}
-RES=${RES:-${HORIZON_RES:-.local/horizon-client/26.3}}
+RES=${RES:-${HORIZON_RES:-/home/adlf/Desktop/horizon/.local/horizon-client/26.3}}
 SOCK=${SOCK:-/tmp/opencode/additional_lights-hmod-load.sock}
 
 [ -x "$CTL" ] || { echo "missing horizon-ctl: $CTL" >&2; exit 1; }

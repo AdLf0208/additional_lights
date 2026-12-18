@@ -1,0 +1,21 @@
+# Additional Lights 3.1.4 (mgen256/AdditionalLights, branch 26.3, MIT) for Horizon.
+#
+# Port record only - NOT shipped. The delivered package is built from content/,
+# whose horizon-mod.toml deliberately has no [native] section: this is a
+# content-only .hmod (registry kind = "mod"), and a [native] section in the
+# shipped manifest would make the registry fetch reject it as a native package.
+# The section below records the campaign pin this package was built, checked
+# and proven at; do not build a package from this root manifest.
+id = "additional_lights"
+name = "Additional Lights"
+version = "3.1.5"
+description = "Lamps and torches made from vanilla materials"
+authors = ["mgen256", "AdLf0208"]
+api = "0.2"
+side = "both"
+capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "7ec3f5b46c2cd06bff377e8080bffef3e7edff19"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"

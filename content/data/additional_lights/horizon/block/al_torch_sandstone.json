@@ -8,6 +8,16 @@
     "map_color": 0,
     "sounds": "minecraft:sandstone"
   },
+  "state_light": {
+    "properties": [
+      "firetype"
+    ],
+    "values": {
+      "normal": 14,
+      "soul": 10,
+      "light": 15
+    }
+  },
   "state_properties": {
     "firetype": {
       "type": "enum",
@@ -30,5 +40,6 @@
     "firetype": "normal",
     "previous_firetype": "normal"
   },
-  "item": true
+  "item": true,
+  "wall_block": "additional_lights:al_wall_torch_sandstone"
 }
